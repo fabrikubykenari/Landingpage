@@ -62,6 +62,50 @@ button { font-family: inherit; cursor: pointer; }
 .bottom-nav-item.active { color: var(--teal-700); }
 .bottom-nav-item svg { width: 22px; height: 22px; }
 
+/* ═══════════════════ STOCK: ORDER TRAY (floating, muncul saat ada warna dipilih) ═══════════════════ */
+.stk-tray {
+  position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(140%);
+  z-index: 120; width: calc(100% - 28px); max-width: 480px;
+  background: var(--teal-600); color: #fff; border-radius: 16px;
+  box-shadow: 0 20px 45px -18px rgba(8,50,44,0.5);
+  display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 16px;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1);
+}
+.stk-tray.show { transform: translateX(-50%) translateY(0); }
+.stk-tray .stk-t-count {
+  width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--gold); color: #3a2a08;
+  display: grid; place-items: center; font-weight: 800; font-size: 15px;
+}
+.stk-tray .stk-t-txt { flex: 1; min-width: 0; line-height: 1.2; }
+.stk-tray .stk-t-txt b { font-weight: 700; font-size: 14px; display: block; }
+.stk-tray .stk-t-txt span { font-size: 11.5px; color: rgba(255,255,255,0.78); }
+.stk-t-wa {
+  flex: none; display: flex; align-items: center; gap: 7px; background: #fff; color: var(--teal-800);
+  border: 0; border-radius: 11px; padding: 10px 13px; font: inherit; font-weight: 700; font-size: 13px; cursor: pointer;
+}
+.stk-t-wa svg { width: 16px; height: 16px; }
+.stk-t-wa:hover { background: var(--teal-50); }
+.stk-t-clr {
+  flex: none; background: rgba(255,255,255,0.14); border: 0; color: #fff; width: 34px; height: 34px;
+  border-radius: 10px; cursor: pointer; font-size: 18px; line-height: 1;
+}
+.stk-t-clr:hover { background: rgba(255,255,255,0.22); }
+
+.stk-toast {
+  position: fixed; left: 50%; bottom: calc(88px + env(safe-area-inset-bottom));
+  transform: translateX(-50%) translateY(20px); opacity: 0; z-index: 130;
+  background: #0a332f; color: #fff; padding: 10px 16px; border-radius: 999px;
+  font-size: 13px; font-weight: 500; pointer-events: none;
+  transition: opacity .25s, transform .25s; box-shadow: 0 20px 45px -18px rgba(8,50,44,0.45);
+}
+.stk-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+@media (max-width: 768px) {
+  .stk-tray { bottom: calc(76px + env(safe-area-inset-bottom)); }
+  .stk-toast { bottom: calc(148px + env(safe-area-inset-bottom)); }
+}
+
 /* ═══════════════════ BUTTONS ═══════════════════ */
 .btn {
   display: inline-flex; align-items: center; gap: 8px;
@@ -575,7 +619,20 @@ button { font-family: inherit; cursor: pointer; }
 
 /* Color swatch grid — dense, auto-fits desktop & mobile */
 .stk-colors { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 7px; padding: 10px; background: rgba(0,0,0,0.18); }
-.stk-color { display: flex; flex-direction: column; overflow: hidden; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); border-radius: 9px; }
+.stk-color {
+  position: relative; display: flex; flex-direction: column; overflow: hidden;
+  background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.10); border-radius: 9px;
+  padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer;
+  transition: transform .14s, box-shadow .2s, border-color .15s;
+}
+.stk-color:hover { transform: translateY(-2px); box-shadow: 0 8px 20px -10px rgba(0,0,0,0.5); border-color: rgba(255,255,255,0.22); }
+.stk-color:active { transform: translateY(0); }
+.stk-color:disabled { opacity: .5; cursor: not-allowed; }
+.stk-color.sel { border-color: var(--teal-400); box-shadow: 0 0 0 2px var(--teal-400); }
+.stk-color.active { border-color: var(--teal-400); box-shadow: 0 0 0 2px var(--teal-400); }
+.stk-tick { position: absolute; inset: 0; display: none; place-items: center; background: rgba(10,77,67,0.58); }
+.stk-color.sel .stk-tick { display: grid; }
+.stk-tick svg { width: 20px; height: 20px; color: #fff; }
 .stk-sw { position: relative; aspect-ratio: 3/2; background: var(--c, #999); }
 .stk-sw::before { content:""; position:absolute; inset:0; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.12), inset 0 -14px 20px -14px rgba(0,0,0,0.40); }
 .stk-sw.woven::after {
@@ -585,6 +642,35 @@ button { font-family: inherit; cursor: pointer; }
     repeating-linear-gradient(0deg, rgba(0,0,0,.4) 0 1px, transparent 1px 4px);
 }
 .stk-cn { font-size: 10px; font-weight: 600; color: rgba(255,255,255,0.9); padding: 5px 5px 6px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* panel info warna — expand penuh di bawah baris grid saat warna diklik */
+.color-info {
+  grid-column: 1 / -1; margin: 2px 1px 8px; background: rgba(255,255,255,0.05);
+  border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 12px;
+  animation: ciIn .18s ease;
+}
+@keyframes ciIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+.ci-head { display: flex; align-items: center; gap: 10px; }
+.ci-sw { width: 36px; height: 36px; flex: none; border-radius: 8px; background: var(--c, #999); border: 1px solid rgba(255,255,255,0.2); }
+.ci-title { min-width: 0; }
+.ci-title b { display: block; font-size: 12.5px; font-weight: 700; color: #fff; line-height: 1.25; }
+.ci-title small { font-size: 11px; color: rgba(255,255,255,0.6); }
+.ci-body {
+  display: flex; flex-wrap: wrap; gap: 10px 26px; margin: 10px 0; padding: 10px 0;
+  border-top: 1px solid rgba(255,255,255,0.10); border-bottom: 1px solid rgba(255,255,255,0.10);
+}
+.ci-group { min-width: 140px; flex: 1; }
+.ci-label { display: block; font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--teal-200); margin-bottom: 5px; }
+.ci-row { display: flex; justify-content: space-between; gap: 16px; font-size: 12px; padding: 2px 0; color: rgba(255,255,255,0.8); }
+.ci-row b { color: #fff; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ci-add {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+  background: var(--teal-600); color: #fff; border: 0; border-radius: 10px; padding: 11px;
+  font: inherit; font-weight: 700; font-size: 12.5px; cursor: pointer; transition: background .2s;
+}
+.ci-add svg { width: 16px; height: 16px; }
+.ci-add:hover { background: var(--teal-700); }
+.ci-add.in { background: rgba(255,255,255,0.12); }
 
 @media (max-width: 540px) {
   .stk-colors { grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 6px; padding: 8px; }
