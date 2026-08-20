@@ -79,32 +79,47 @@ var STK_COMBED24=[
 ];
 
 // image: "" -> URL foto kategori (landscape, mis. 1200x675 / 16:9). Kosong = pakai tekstur default.
+// priceKg   : harga ecer per Kg (Rp) — PLACEHOLDER, ganti dgn harga asli.
+// priceRoll : harga per roll (Rp) — PLACEHOLDER, ganti dgn harga asli.
 var stockProducts = [
   { name: "Cotton", image: "Image/cotton stock.png", varian: [
-    { name: 'Cotton Combed 20s 42"', stock: 3200, colors: stkFill(4) },
-    { name: 'Cotton Combed 24s 42"', stock: 5200, colors: stkPad(STK_COMBED24, 77) },
-    { name: 'Cotton Combed 30s 42"', stock: 4800, colors: stkFill(75) }
+    { name: 'Cotton Combed 20s 42"', stock: 3200, priceKg: 92000, priceRoll: 1150000, colors: stkFill(4) },
+    { name: 'Cotton Combed 24s 42"', stock: 5200, priceKg: 96000, priceRoll: 1200000, colors: stkPad(STK_COMBED24, 77) },
+    { name: 'Cotton Combed 30s 42"', stock: 4800, priceKg: 108000, priceRoll: 1350000, colors: stkFill(75) }
   ]},
   { name: "CVC", image: "Image/cvc stock.png", varian: [
-    { name: 'CVC 20s Lacoste 36"', stock: 2400, colors: stkFill(31) },
-    { name: 'CVC 24s Lacoste 36"', stock: 3600, colors: stkFill(67) },
-    { name: 'CVC 24s Lacoste 42"', stock: 300, colors: stkFill(2) }
+    { name: 'CVC 20s Lacoste 36"', stock: 2400, priceKg: 85000, priceRoll: 1050000, colors: stkFill(31) },
+    { name: 'CVC 24s Lacoste 36"', stock: 3600, priceKg: 89000, priceRoll: 1100000, colors: stkFill(67) },
+    { name: 'CVC 24s Lacoste 42"', stock: 300, priceKg: 93000, priceRoll: 1150000, colors: stkFill(2) }
   ]},
   { name: "Cotton Special", image: "Image/cotton special stock.png", varian: [
-    { name: "Rocky Cotton", stock: 2450, colors: stkFill(13) },
-    { name: 'Versa Heavy Weight Rocky Hard 36"', stock: 800, colors: stkFill(1) },
-    { name: 'Cotton Elastech 30s 72"', stock: 1900, colors: stkFill(4) }
+    { name: "Rocky Cotton", stock: 2450, priceKg: 99000, priceRoll: 1250000, colors: stkFill(13) },
+    { name: 'Versa Heavy Weight Rocky Hard 36"', stock: 800, priceKg: 115000, priceRoll: 1450000, colors: stkFill(1) },
+    { name: 'Cotton Elastech 30s 72"', stock: 1900, priceKg: 125000, priceRoll: 1550000, colors: stkFill(4) }
   ]},
   { name: "Bamboo Cotton", image: "Image/bamboo stock.png", varian: [
-    { name: 'Bamboo Cotton 30s 42"', stock: 4320, colors: stkFill(8) }
+    { name: 'Bamboo Cotton 30s 42"', stock: 4320, priceKg: 135000, priceRoll: 1650000, colors: stkFill(8) }
   ]},
   { name: "Knitease Danball", image: "Image/danball stock.png", varian: [
-    { name: 'Knitease Danball 200 64"', stock: 1850, colors: stkFill(6) }
+    { name: 'Knitease Danball 200 64"', stock: 1850, priceKg: 78000, priceRoll: 980000, colors: stkFill(6) }
   ]},
   { name: "STARTER PACK", image: "Image/starterpack stock.png", varian: [
-    { name: 'Starter Versa Cotton 24s 42"', stock: 400, colors: stkFill(1) }
+    { name: 'Starter Versa Cotton 24s 42"', stock: 400, priceKg: 96000, priceRoll: 1200000, colors: stkFill(1) }
   ]}
 ];
+
+// Nomor WhatsApp dipakai utk kirim pesanan dari panel warna (sama dgn tombol Chat di bottom nav).
+var STK_WA_NUMBER = "6281111116110";
+
+function stkRupiah(n) { return "Rp " + Number(n).toLocaleString('id-ID'); }
+
+// Placeholder stok PER WARNA (ecer/kg + roll) — dibuat deterministik dari key
+// supaya konsisten tiap kali dirender. Ganti dgn data stok asli per warna kalau sudah ada.
+function stkColorQty(key) {
+  var h = 0;
+  for (var i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) >>> 0;
+  return { ecerKg: ((h % 900) / 10).toFixed(1), roll: (h % 18) };
+}
 
 // Derive per-product stock total from variants (status labels removed by request)
 stockProducts.forEach(function(p) {
@@ -123,6 +138,9 @@ var stockState = {
   filter: 'all'
 };
 
+// key -> label, dipesan lewat panel info warna
+var stkCart = new Map();
+
 var STK_COVER_TINTS = [
   'linear-gradient(150deg,#0e7d6c,#0a5249)','linear-gradient(150deg,#3a6ea5,#274b73)',
   'linear-gradient(150deg,#6b7a3a,#47531f)','linear-gradient(150deg,#8a5a3c,#5e3a26)',
@@ -140,16 +158,41 @@ var STK_ICONS = {
   _default:          '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="4" width="10" height="16" rx="2"/><path d="M10 4v16M14 4v16"/></svg>'
 };
 
+// Lookup index: data-key (string stabil, aman utk selector) -> info lengkap warna tsb.
+// Dipakai buildColorInfo() supaya tidak perlu menyimpan data mentah di atribut HTML.
+var stkIndex = {};
+// Key stabil berdasar isi (bukan urutan render) — supaya status keranjang tetap
+// benar walau grid dirender ulang saat search/filter berubah.
+function stkMakeKey(catName, varName, colorName) {
+  var s = catName + '|' + varName + '|' + colorName;
+  var h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return 'k' + h.toString(36);
+}
+
 // Build ONE category accordion: category bar -> variants -> color swatch grid.
 function buildStockCardHTML(p, pi) {
   var catIcon = STK_ICONS[p.name] || STK_ICONS._default;
   var coverImg = p.image ? '<img src="' + escapeHtml(p.image) + '" alt="' + escapeHtml(p.name) + '" loading="lazy" onerror="this.remove()">' : '';
   var variantsHTML = p.varian.map(function(v) {
     var colorTiles = v.colors.map(function(c) {
-      return '<div class="stk-color" title="' + escapeHtml(c.name) + '">' +
+      var key = stkMakeKey(p.name, v.name, c.name);
+      var label = (v.name + ' — ' + c.name);
+      stkIndex[key] = {
+        label: label,
+        colorName: c.name,
+        varName: v.name,
+        catName: p.name,
+        hex: c.hex,
+        priceKg: v.priceKg,
+        priceRoll: v.priceRoll
+      };
+      var isSel = stkCart.has(key);
+      return '<button type="button" class="stk-color' + (isSel ? ' sel' : '') + '" data-key="' + key + '" title="' + escapeHtml(label) + '">' +
         '<span class="stk-sw woven" style="--c:' + c.hex + '"></span>' +
         '<span class="stk-cn">' + escapeHtml(c.name) + '</span>' +
-      '</div>';
+        '<span class="stk-tick"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 13l4 4L19 7"/></svg></span>' +
+      '</button>';
     }).join('');
     return '<div class="stk-var" data-vname="' + escapeHtml(v.name.toLowerCase()) + '">' +
       '<button class="stk-var-head" type="button" data-toggle="var">' +
@@ -174,6 +217,118 @@ function buildStockCardHTML(p, pi) {
   '</div>';
 }
 
+// ═══════════════════ STOCK: panel info warna (klik warna -> expand di bawah baris) ═══════════════════
+function buildColorInfoHTML(key) {
+  var info = stkIndex[key];
+  if (!info) return '';
+  var qty = stkColorQty(key);
+  var inCart = stkCart.has(key);
+  var cartIcon = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6h15l-1.5 9h-12z" stroke-linejoin="round"/><path d="M6 6L5 3H2"/><circle cx="9" cy="20" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="20" r="1.4" fill="currentColor" stroke="none"/></svg>';
+  return '' +
+    '<div class="ci-head">' +
+      '<span class="ci-sw" style="--c:' + info.hex + '"></span>' +
+      '<div class="ci-title"><b>' + escapeHtml(info.colorName.toUpperCase()) + '</b><small>' + escapeHtml(info.varName) + '</small></div>' +
+    '</div>' +
+    '<div class="ci-body">' +
+      '<div class="ci-group">' +
+        '<span class="ci-label">Stok</span>' +
+        '<div class="ci-row"><span>Ecer</span><b>' + qty.ecerKg + ' kg</b></div>' +
+        '<div class="ci-row"><span>Roll</span><b>' + qty.roll + ' roll</b></div>' +
+      '</div>' +
+      '<div class="ci-group">' +
+        '<span class="ci-label">Harga</span>' +
+        '<div class="ci-row"><span>Per kg (ecer)</span><b>' + stkRupiah(info.priceKg) + '</b></div>' +
+        '<div class="ci-row"><span>Per roll</span><b>' + stkRupiah(info.priceRoll) + '</b></div>' +
+      '</div>' +
+    '</div>' +
+    '<button type="button" class="ci-add' + (inCart ? ' in' : '') + '" data-key="' + key + '">' +
+      cartIcon + '<span class="ci-add-txt">' + (inCart ? 'Hapus dari pesanan' : 'Tambah ke pesanan') + '</span>' +
+    '</button>';
+}
+
+function openColorInfo(tile) {
+  var grid = tile.closest('.stk-colors');
+  if (!grid) return;
+  var key = tile.getAttribute('data-key');
+  var existing = grid.querySelector('.color-info');
+  var same = existing && existing.getAttribute('data-for') === key;
+  if (existing) existing.remove();
+  grid.querySelectorAll('.stk-color.active').forEach(function(t) { t.classList.remove('active'); });
+  if (same) return; // klik warna yg sama = tutup panel
+  tile.classList.add('active');
+  var tiles = Array.prototype.slice.call(grid.querySelectorAll('.stk-color'));
+  var top = tile.offsetTop, last = tile;
+  tiles.forEach(function(t) { if (Math.abs(t.offsetTop - top) < 2) last = t; }); // tile terakhir di baris yg sama
+  var panel = document.createElement('div');
+  panel.className = 'color-info';
+  panel.setAttribute('data-for', key);
+  panel.innerHTML = buildColorInfoHTML(key);
+  last.insertAdjacentElement('afterend', panel);
+  if (panel.scrollIntoView) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function toggleOrderItem(key) {
+  var info = stkIndex[key];
+  var label = info ? info.label : key;
+  if (stkCart.has(key)) { stkCart.delete(key); showStkToast('Dihapus dari pesanan'); }
+  else { stkCart.set(key, label); showStkToast('Ditambahkan ke pesanan'); }
+  var inCart = stkCart.has(key);
+  document.querySelectorAll('.stk-color[data-key="' + key + '"]').forEach(function(el) { el.classList.toggle('sel', inCart); });
+  var ciBtn = document.querySelector('.ci-add[data-key="' + key + '"]');
+  if (ciBtn) {
+    ciBtn.classList.toggle('in', inCart);
+    var txt = ciBtn.querySelector('.ci-add-txt');
+    if (txt) txt.textContent = inCart ? 'Hapus dari pesanan' : 'Tambah ke pesanan';
+  }
+  refreshStkTray();
+}
+
+function refreshStkTray() {
+  var tray = document.getElementById('stkTray');
+  if (!tray) return;
+  var n = stkCart.size;
+  var countEl = document.getElementById('stkTrayCount');
+  var titleEl = document.getElementById('stkTrayTitle');
+  if (countEl) countEl.textContent = n;
+  if (titleEl) titleEl.textContent = n + ' item dipilih';
+  tray.classList.toggle('show', n > 0);
+}
+
+var stkToastTimer;
+function showStkToast(msg) {
+  var el = document.getElementById('stkToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(stkToastTimer);
+  stkToastTimer = setTimeout(function() { el.classList.remove('show'); }, 1600);
+}
+
+function initStkTray() {
+  var clrBtn = document.getElementById('stkTrayClr');
+  var waBtn = document.getElementById('stkTrayWa');
+  if (clrBtn) {
+    clrBtn.addEventListener('click', function() {
+      stkCart.clear();
+      document.querySelectorAll('.stk-color.sel').forEach(function(el) { el.classList.remove('sel'); });
+      document.querySelectorAll('.ci-add.in').forEach(function(el) {
+        el.classList.remove('in');
+        var t = el.querySelector('.ci-add-txt');
+        if (t) t.textContent = 'Tambah ke pesanan';
+      });
+      refreshStkTray();
+    });
+  }
+  if (waBtn) {
+    waBtn.addEventListener('click', function() {
+      if (!stkCart.size) return;
+      var lines = Array.from(stkCart.values()).map(function(l, i) { return (i + 1) + '. ' + l; }).join('%0A');
+      var msg = 'Halo Fabriku \uD83D\uDC4B%0ASaya mau tanya stok/pesan kain berikut:%0A%0A' + lines;
+      window.open('https://wa.me/' + STK_WA_NUMBER + '?text=' + msg, '_blank');
+    });
+  }
+}
+
 function filterStock() {
   var q = stockState.query.trim().toLowerCase();
   var f = stockState.filter;
@@ -191,6 +346,9 @@ function renderStockGrid() {
   var grid = document.getElementById('stockGrid');
   var info = document.getElementById('stockResultInfo');
   var results = filterStock();
+
+  // Reset lookup index tiap render ulang (key tetap stabil karena berbasis isi).
+  stkIndex = {};
 
   // Result info line
   var totalCount = stockProducts.length;
@@ -324,11 +482,16 @@ function renderStockCards() {
   // Single "Lihat Varian" accordion per card (colors now shown inline — no 2nd level)
   var grid = document.getElementById('stockGrid');
   grid.addEventListener('click', function(e) {
+    var addBtn = e.target.closest('.ci-add');
+    if (addBtn) { toggleOrderItem(addBtn.getAttribute('data-key')); return; }
     var catToggle = e.target.closest('[data-toggle="cat"]');
     if (catToggle) { var cat = catToggle.closest('.stk-cat'); if (cat) cat.classList.toggle('open'); return; }
     var varToggle = e.target.closest('[data-toggle="var"]');
-    if (varToggle) { var vr = varToggle.closest('.stk-var'); if (vr) vr.classList.toggle('open'); }
+    if (varToggle) { var vr = varToggle.closest('.stk-var'); if (vr) vr.classList.toggle('open'); return; }
+    var colorTile = e.target.closest('.stk-color');
+    if (colorTile && !colorTile.disabled) { openColorInfo(colorTile); }
   });
+  initStkTray();
 }
 
 // ═══════════════════ ANIMATED COUNTERS ═══════════════════
