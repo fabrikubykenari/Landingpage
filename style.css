@@ -63,16 +63,22 @@ button { font-family: inherit; cursor: pointer; }
 .bottom-nav-item svg { width: 22px; height: 22px; }
 
 /* ═══════════════════ STOCK: ORDER TRAY (floating, muncul saat ada warna dipilih) ═══════════════════ */
+:root { --bottom-nav-h: 0px; } /* set by JS to the real rendered height of .bottom-nav on mobile */
 .stk-tray {
   position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom));
-  transform: translateX(-50%) translateY(140%);
+  transform: translateX(-50%) translateY(12px);
+  opacity: 0; visibility: hidden; pointer-events: none;
   z-index: 120; width: calc(100% - 28px); max-width: 480px;
   background: var(--teal-600); color: #fff; border-radius: 16px;
   box-shadow: 0 20px 45px -18px rgba(8,50,44,0.5);
   display: flex; align-items: center; gap: 12px; padding: 11px 12px 11px 16px;
-  transition: transform .35s cubic-bezier(.2,.8,.2,1);
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility 0s linear .35s;
 }
-.stk-tray.show { transform: translateX(-50%) translateY(0); }
+.stk-tray.show {
+  transform: translateX(-50%) translateY(0);
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease, visibility 0s linear 0s;
+}
 .stk-tray .stk-t-count {
   width: 34px; height: 34px; flex: none; border-radius: 10px; background: var(--gold); color: #3a2a08;
   display: grid; place-items: center; font-weight: 800; font-size: 15px;
@@ -102,8 +108,11 @@ button { font-family: inherit; cursor: pointer; }
 .stk-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
 @media (max-width: 768px) {
-  .stk-tray { bottom: calc(76px + env(safe-area-inset-bottom)); }
-  .stk-toast { bottom: calc(148px + env(safe-area-inset-bottom)); }
+  /* Sit strictly above the bottom nav (whatever its real rendered height is) + a 12px gap.
+     --bottom-nav-h is measured and set by JS so this never overlaps the nav, regardless of
+     device font scaling / safe-area quirks. Falls back to 76px if JS hasn't run yet. */
+  .stk-tray { bottom: max(calc(76px + env(safe-area-inset-bottom)), calc(var(--bottom-nav-h) + 12px)); }
+  .stk-toast { bottom: max(calc(148px + env(safe-area-inset-bottom)), calc(var(--bottom-nav-h) + 84px)); }
 }
 
 /* ═══════════════════ BUTTONS ═══════════════════ */
